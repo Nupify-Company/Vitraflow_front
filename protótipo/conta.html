@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | VitraFlow</title>
+  <link rel="icon" href="assets/icons/favicon-vitraflow.png" type="image/png">
+  <meta name="theme-color" content="#f6f5f7">
+  <link rel="stylesheet" href="admin/admin.css">
+  <script type="module" src="js/conta.js"></script>
+</head>
+<body class="access-page">
+  <main class="panel access-card">
+    <a class="back-catalog" href="catalogo.html">← Voltar ao catálogo</a>
+    <div class="access-brand">
+      <img class="access-logo" src="assets/images/logo.png" alt="" width="620" height="489">
+      <span id="store-name"></span>
+    </div>
+    <section id="access">
+    <h1 id="access-title">Entrar na conta</h1>
+    <p class="muted access-note">Acesse seus cupons e compras. Nesta demonstração, use dados fictícios.</p>
+    <div class="editor-groups access-switch" role="group" aria-label="Modo de acesso">
+      <button class="button" type="button" data-access="login" aria-controls="login-form" aria-pressed="true">Entrar</button>
+      <button class="button" type="button" data-access="register" aria-controls="register-form" aria-pressed="false">Criar conta</button>
+    </div>
+    <form class="stack" id="login-form" method="post">
+      <label class="field">E-mail<input type="email" name="email" maxlength="160" autocomplete="username" required></label>
+      <label class="field">Senha demonstrativa<input type="password" name="password" minlength="6" autocomplete="current-password" required></label>
+      <button class="button primary" type="submit">Entrar na conta</button>
+    </form>
+    <form class="stack" id="register-form" method="post" hidden>
+      <label class="field">Nome<input name="name" maxlength="80" autocomplete="name" required></label>
+      <label class="field">E-mail<input type="email" name="email" maxlength="160" autocomplete="username" required></label>
+      <label class="field">Senha demonstrativa<input type="password" name="password" minlength="6" placeholder="Pelo menos 6 caracteres" autocomplete="new-password" required></label>
+      <button class="button primary" type="submit">Criar conta demonstrativa</button>
+    </form>
+    <p class="form-error access-error" id="access-error" role="alert" hidden></p>
+    <details class="account-demo"><summary>Acesso administrativo de demonstração</summary>
+      <p>E-mail: admin@vitraflow.example<br>Senha: PainelDemo1</p></details>
+    </section>
+    <section id="customer-profile" class="stack" hidden>
+      <h1>Minha conta</h1><p id="identity"></p>
+      <div class="account-section"><h2>Meus cupons</h2><p id="coupon"></p></div>
+      <div class="account-section"><h2>Minhas compras</h2><ul id="purchases" class="list"></ul></div>
+      <a class="button primary" href="catalogo.html">Explorar catálogo</a>
+      <button class="button" id="logout" type="button">Sair da conta</button>
+    </section>
+  </main>
+</body>
+</html>

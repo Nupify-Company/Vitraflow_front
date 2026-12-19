@@ -1,5 +1,5 @@
 import { originalAppearance, sections, themes } from '../js/mock-data.js';
-import { hex, imageURL, readStore } from '../js/store.js';
+import { escape as e, hex, imageURL, readStore } from '../js/store.js';
 import { localThumbnail } from './image-upload.js';
 
 const themeLabels = { light: 'Minimalista claro', dark: 'Minimalista escuro', urban: 'Urbano', custom: 'Personalizado' };
@@ -51,14 +51,27 @@ export function renderAppearance({ content, heading, panel, field, checked, conf
         </div>
         <div class="stack editor-group" id="editor-home" hidden>
         ${panel('Banner principal', `<div class="field-grid">
+          ${checked('imageOnly', 'Usar uma imagem no lugar do banner com texto', false)}
+          <div id="banner-artwork" class="stack full" hidden>
+            <label class="field">Enviar imagem do banner<input id="artwork-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif"></label>
+            ${field('Ou usar URL ou caminho da imagem', 'bannerArtwork', '', 'maxlength="1000"')}
+            ${field('Descrição da imagem (opcional)', 'artworkAlt', '', 'maxlength="200"')}
+          </div>
+          <div id="banner-text" class="field-grid full">
           ${textarea('Título principal', 'title')}
           ${textarea('Subtítulo', 'subtitle')}
           ${field('Texto do botão', 'buttonLabel', '', 'maxlength="80"')}
           ${select('Alinhamento do texto', 'align', alignLabels)}
           ${field('Imagem de capa (URL ou caminho)', 'cover', '', 'maxlength="1000"', 'full')}
-          ${field('Capa para celular (opcional)', 'mobileCover', '', 'maxlength="1000"', 'full')}
           ${field('Imagem de fundo (opcional)', 'bannerImage', '', 'maxlength="1000"', 'full')}
           ${checked('showButton', 'Exibir botão do banner', true)}
+          </div>
+          <div class="stack full">
+            <label class="field">Adicionar imagens ao carrossel<input id="slide-files" type="file" multiple accept="image/png,image/jpeg,image/webp,image/avif,image/gif"></label>
+            <p class="muted">O banner principal aparece primeiro, seguido das imagens na ordem de envio.</p>
+            <div id="banner-slides" class="stack"></div>
+          </div>
+          ${field('Capa para celular (URL ou caminho opcional)', 'mobileCover', '', 'maxlength="1000"', 'full')}
         </div>`)}
         ${panel('Seções da página inicial', '<div id="section-order" class="stack"></div>', 'Escolha quais seções aparecem e ajuste a ordem de exibição.')}
         </div>
@@ -109,6 +122,61 @@ export function renderAppearance({ content, heading, panel, field, checked, conf
   const importedLogo = form.querySelector('#imported-logo');
   const logoPreview = importedLogo.querySelector('img');
   const save = form.querySelector('[type="submit"]');
+  const artworkFile = form.querySelector('#artwork-file');
+  const slideFiles = form.querySelector('#slide-files');
+  const slideList = form.querySelector('#banner-slides');
+  function syncSlides() {
+    slideList.innerHTML = draft.bannerSlides.map((slide, index) => `<div class="actions">
+      <img class="slide-thumbnail" src="${e(imageURL(slide.src))}" alt="">
+      <label class="field">Descrição da imagem ${index + 1}<input data-slide-alt="${index}" maxlength="200" value="${e(slide.alt)}"></label>
+      <button type="button" class="button compact" data-remove-slide="${index}" aria-label="Remover imagem ${index + 1}">Remover</button>
+    </div>`).join('');
+  }
+  slideList.addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-slide]');
+    if (!button) return;
+    draft.bannerSlides.splice(Number(button.dataset.removeSlide), 1);
+    syncSlides();
+    slideFiles.focus();
+    renderPreview();
+  });
+  slideList.addEventListener('input', event => {
+    if (!event.target.matches('[data-slide-alt]')) return;
+    draft.bannerSlides[Number(event.target.dataset.slideAlt)].alt = event.target.value;
+    renderPreview();
+  });
+  slideFiles.addEventListener('change', async () => {
+    const files = [...slideFiles.files];
+    slideFiles.value = '';
+    if (!files.length) return;
+    const current = draft;
+    slideFiles.disabled = save.disabled = true;
+    try {
+      const slides = [];
+      for (const file of files) {
+        const { src } = await localThumbnail(file, 1600);
+        if (!form.isConnected || draft !== current) return;
+        slides.push({ src, alt: '' });
+      }
+      draft.bannerSlides.push(...slides);
+      syncSlides();
+      showError();
+      renderPreview();
+    } catch (error) {
+      if (draft === current) showError(error.message);
+    } finally {
+      slideFiles.disabled = false;
+      save.disabled = logoFile.disabled || artworkFile.disabled;
+    }
+  });
+  function syncBanner() {
+    form.querySelector('#banner-artwork').hidden = !draft.imageOnly;
+    form.querySelector('#banner-text').hidden = draft.imageOnly;
+    const url = form.elements.bannerArtwork;
+    const uploaded = isImportedLogo(draft.bannerArtwork);
+    url.value = uploaded ? '' : draft.bannerArtwork;
+    url.placeholder = uploaded ? 'Imagem enviada. Cole uma URL para substituir.' : 'https://…';
+  }
   function syncLogo() {
     const imported = isImportedLogo(draft.logo);
     importedLogo.hidden = !imported;
@@ -184,12 +252,35 @@ export function renderAppearance({ content, heading, panel, field, checked, conf
       else control.value = value;
     }
     syncColors();
+    syncSlides();
+    syncBanner();
     syncLogo();
     showLogoError();
     renderOrder();
     renderPreview();
     showError();
   }
+  artworkFile.addEventListener('change', async () => {
+    const [file] = artworkFile.files;
+    artworkFile.value = '';
+    if (!file) return;
+    const current = draft;
+    const previous = draft.bannerArtwork;
+    artworkFile.disabled = save.disabled = true;
+    try {
+      const { src } = await localThumbnail(file, 1600);
+      if (!form.isConnected || draft !== current || previous !== draft.bannerArtwork) return;
+      draft.bannerArtwork = src;
+      syncBanner();
+      showError();
+      renderPreview();
+    } catch (error) {
+      if (draft === current) showError(error.message);
+    } finally {
+      artworkFile.disabled = false;
+      save.disabled = logoFile.disabled || slideFiles.disabled;
+    }
+  });
   logoFile.addEventListener('change', async () => {
     const [file] = logoFile.files;
     logoFile.value = '';
@@ -209,7 +300,7 @@ export function renderAppearance({ content, heading, panel, field, checked, conf
       if (draft === currentDraft) showLogoError(error.message || 'Não foi possível importar o logo.');
     } finally {
       logoFile.disabled = false;
-      save.disabled = false;
+      save.disabled = artworkFile.disabled || slideFiles.disabled;
     }
   });
   form.querySelector('#remove-logo').addEventListener('click', () => {
@@ -244,6 +335,7 @@ export function renderAppearance({ content, heading, panel, field, checked, conf
     } else if (Object.hasOwn(draft, key)) {
       draft[key] = input.type === 'checkbox' ? input.checked : input.value;
     }
+    if (key === 'imageOnly') syncBanner();
     showError(invalidColor ? 'Use uma cor hexadecimal com seis dígitos, como #242424.' : '');
     renderPreview();
   });
@@ -290,21 +382,28 @@ export function renderAppearance({ content, heading, panel, field, checked, conf
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (logoFile.disabled) return;
+    if (logoFile.disabled || artworkFile.disabled || slideFiles.disabled) return;
     if (!draft.name.trim()) { showError('Informe o nome da loja.'); focusField(form.elements.name); return; }
     if (invalidColor) { showError('Corrija as cores hexadecimais antes de salvar.'); focusField(form.querySelector('[aria-invalid="true"]')); return; }
-    const invalidAsset = assetNames.find(key => {
+    const assets = draft.imageOnly ? ['bannerArtwork', 'mobileCover'] : assetNames;
+    const invalidAsset = assets.find(key => {
       const value = draft[key].trim();
+      if (key === 'bannerArtwork' && isImportedLogo(value)) return false;
       return value && (!imageURL(value) || !/^(?:https?:\/\/|(?:\.\/)?assets\/)/i.test(value));
     });
     if (invalidAsset) { showError('Use um endereço iniciado por http://, https:// ou assets/.'); focusField(form.elements[invalidAsset]); return; }
-    if (draft.title.trim() === '' && draft.sections.find(section => section.id === 'banner').enabled) {
+    if (draft.imageOnly && !draft.bannerArtwork.trim() && draft.sections.find(section => section.id === 'banner').enabled) {
+      showError('Envie a imagem do banner ou informe uma URL.');
+      focusField(artworkFile);
+      return;
+    }
+    if (!draft.imageOnly && draft.title.trim() === '' && draft.sections.find(section => section.id === 'banner').enabled) {
       showError('Informe o título do banner ou desative a seção.');
       focusField(form.elements.title);
       return;
     }
     draft.name = draft.name.trim();
-    assetNames.forEach(key => { draft[key] = draft[key].trim(); });
+    assets.forEach(key => { draft[key] = draft[key].trim(); });
     const next = persist(state => ({ ...state, appearance: draft, appearanceSaved: JSON.stringify(draft) !== JSON.stringify(originalAppearance) }), 'Aparência aplicada à vitrine.');
     if (next) {
       saved = structuredClone(next.appearance);

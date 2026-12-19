@@ -20,6 +20,7 @@ python3 -m http.server 5500 --directory 'protótipo'
 ```
 
 - [Vitrine local](http://localhost:5500/)
+- [Minha conta](http://localhost:5500/conta.html) permite criar um perfil demonstrativo, consultar o cupom e acompanhar vendas vinculadas neste navegador. No painel, selecione o cliente em **Financeiro → Registros de vendas** ao registrar a compra.
 - [Painel administrativo local](http://localhost:5500/admin/)
 
 Use o mesmo endereço e a mesma porta para a vitrine e o painel compartilharem os dados de demonstração.

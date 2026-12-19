@@ -104,6 +104,10 @@ export function readStore() {
       for (const key of Object.keys(clean)) {
         if (typeof stored.appearance[key] === typeof clean[key] && typeof clean[key] !== 'object') clean[key] = stored.appearance[key];
       }
+      if (Array.isArray(stored.appearance.bannerSlides)) {
+        clean.bannerSlides = stored.appearance.bannerSlides.filter(slide => imageURL(slide?.src))
+          .map(slide => ({ src: slide.src, alt: typeof slide.alt === 'string' ? slide.alt : '' }));
+      }
       if (clean.logo === 'assets/images/vitraflow-logo.png') clean.logo = originalAppearance.logo;
       if (clean.cover === 'assets/images/sneakers-studio.png') clean.cover = originalAppearance.cover;
       for (const key of Object.keys(clean.colors)) {

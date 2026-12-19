@@ -2,33 +2,13 @@
 (() => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const scrollBehavior = () => reducedMotion.matches ? 'instant' : 'smooth';
-  const progress = document.createElement('div');
-  progress.className = 'scroll-progress';
-  progress.setAttribute('aria-hidden', 'true');
-  const progressFill = document.createElement('span');
-  progress.append(progressFill);
-  document.body.prepend(progress);
-
-  let progressFramePending = false;
-  function updateScrollProgress() {
-    const root = document.scrollingElement || document.documentElement;
-    const scrollable = root.scrollHeight - document.documentElement.clientHeight;
-    const ratio = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
-    progressFill.style.transform = `scaleX(${ratio})`;
-    progressFramePending = false;
-  }
-  function scheduleProgressUpdate() {
-    if (progressFramePending) return;
-    progressFramePending = true;
-    requestAnimationFrame(updateScrollProgress);
-  }
-  window.addEventListener('scroll', scheduleProgressUpdate, { passive: true });
-  window.addEventListener('resize', scheduleProgressUpdate);
-  window.addEventListener('pageshow', scheduleProgressUpdate);
-  if ('ResizeObserver' in window) new ResizeObserver(scheduleProgressUpdate).observe(document.body);
-  updateScrollProgress();
-
   const note = document.getElementById('demo-note');
+  const purchaseDock = document.querySelector('.purchase-dock');
+  if (purchaseDock) {
+    new ResizeObserver(() => {
+      document.body.style.setProperty('--purchase-height', `${purchaseDock.offsetHeight}px`);
+    }).observe(purchaseDock);
+  }
   let noteTimer;
 
   function showNote(message) {
@@ -104,7 +84,6 @@
       railObserver.observe(rail);
       updateRailControls(rail);
     });
-    scheduleProgressUpdate();
   }
   document.addEventListener('scroll', event => {
     if (event.target instanceof Element && event.target.matches('.product-rail')) updateRailControls(event.target);

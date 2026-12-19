@@ -166,6 +166,7 @@ export const originalAppearance = {
   name: 'RN Imports', slogan: 'Tênis e chinelos',
   description: 'Explore a seleção de tênis e chinelos da RN Imports. As fotos são do catálogo da loja. Preços e estoques são demonstrativos.',
   logo: storeLogo, cover: seedProducts[0].images[0].src, mobileCover: '', bannerImage: '',
+  imageOnly: false, bannerArtwork: '', artworkAlt: '', bannerSlides: [],
   theme: 'custom', colors: { primary: '#ff6a00', secondary: '#f0f0f0', background: '#f8f8f8', text: '#0b0b0b', button: '#ff6a00', border: '#d9d9d9' },
   font: 'original', title: 'TÊNIS E\nCHINELOS', subtitle: 'Encontre seu próximo par na seleção da RN Imports.',
   buttonLabel: 'Ver catálogo', align: 'left', showButton: true,

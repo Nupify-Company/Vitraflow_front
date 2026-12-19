@@ -1,10 +1,11 @@
+import { createRevealObserver } from '../js/scroll-reveal.js';
 import { audiences, brands, categories } from '../js/mock-data.js';
 import { defaults, escape as e, imageURL, isLow, money, normalize, price, primaryImage, productError, readStore, stockAlerts, storageKey, total, writeStore } from '../js/store.js';
 import { photo, priceLabel } from '../js/shop-view.js';
 import { renderAppearance } from './appearance.js';
 import { localThumbnail } from './image-upload.js';
 import { renderFinance } from './finance.js';
-import { isSignedOut, signOut } from './demo-session.js';
+import { isAdmin, signOut } from '../js/customer-account.js';
 
 const content = document.querySelector('#content');
 const nav = document.querySelector('#navigation');
@@ -19,6 +20,7 @@ let hasDraft = () => false;
 let disposePage;
 
 const icons = {
+  back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   products: '<path d="M4 8l8-5 8 5v9l-8 4-8-4zM4 8l8 5 8-5M12 13v8M8 5.5l8 5"/>',
   finance: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01m12 0h.01"/>',
@@ -38,7 +40,7 @@ const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="
 const status = product => `<span class="badge ${product.active ? 'active' : ''}">${product.active ? 'Ativo' : 'Oculto'}</span>`;
 const thumb = product => `<span class="thumb">${photo(primaryImage(product))}</span>`;
 const heading = (title, description, actions = '') => `<div class="page-heading"><div><h1>${title}</h1><p>${description}</p></div>${actions}</div>`;
-const newProduct = `<a class="button primary" href="#products/new">${icon('plus')} Novo produto</a>`;
+const newProductLink = (classes = 'button primary floating-action') => `<a class="${classes}" href="#products/new">${icon('plus')} Novo produto</a>`;
 const recent = products => [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 function notify(message) {
@@ -86,15 +88,18 @@ function overview(state) {
     ['hidden', 'Produtos ocultos', products.length - active, 'Fora da vitrine'],
     ['alert', 'Estoque baixo', low.length, `Até ${threshold} un. por numeração`]
   ];
-  const shortcuts = [
-    ['plus', 'Cadastrar produto', '#products/new'], ['stock', 'Gerenciar estoque', '#stock'],
-    ['appearance', 'Personalizar vitrine', '#appearance'], ['shop', 'Visualizar vitrine', '../index.html']
-  ];
-  content.innerHTML = `${heading('Visão geral', 'Acompanhe seu catálogo e organize a operação da sua vitrine.', newProduct)}
-    <section class="stats" aria-label="Indicadores do catálogo">${metrics.map(([key, label, value, detail]) => `<article class="metric"><div class="metric-title"><span class="tile-icon">${icon(key)}</span>${label}</div><strong>${value}</strong><small class="muted">${detail}</small></article>`).join('')}</section>
+  content.innerHTML = `<header class="overview-heading">
+      <h1 id="overview-title">Visão geral</h1>
+      <div class="actions"><a class="button" href="../index.html">${icon('shop')} Ver vitrine</a>${newProductLink('button primary overview-create-desktop')}</div>
+    </header>
+    ${newProductLink('button primary floating-action overview-create-mobile')}
+    <section class="overview-metrics" aria-label="Indicadores do catálogo">${metrics.map(([key, label, value, detail]) =>
+      `<article class="overview-metric"><span class="tile-icon">${icon(key)}</span><h2>${label}</h2><strong>${value}</strong><small>${detail}</small></article>`).join('')}</section>
     <div class="dashboard-grid">
       <section class="panel"><div class="panel-heading"><div><h2>Produtos recentes</h2><p>Últimos itens adicionados ao catálogo.</p></div><a class="button compact" href="#products">Ver produtos</a></div>
-      ${products.length ? `<ul class="list">${recent(products).slice(0, 6).map(product => `<li>${thumb(product)}<div><a href="#products/${encodeURIComponent(product.id)}"><strong>${e(product.name)}</strong></a><small>${e(product.brand)} · ${e(product.sku)}</small></div><div class="right">${status(product)}</div></li>`).join('')}</ul>` : '<p class="empty">Cadastre seu primeiro produto para começar.</p>'}</section>
+      ${products.length ? `<ul class="recent-grid">${recent(products).slice(0, 4).map(product => `<li><a href="#products/${encodeURIComponent(product.id)}">
+        ${thumb(product)}<span class="recent-copy"><small>${e(product.brand)}</small><strong>${e(product.name)}</strong><span>${priceLabel(product)}</span></span>${status(product)}
+      </a></li>`).join('')}</ul>` : '<p class="empty">Cadastre seu primeiro produto para começar.</p>'}</section>
       <section class="panel dashboard-alerts" aria-labelledby="stock-alert-title">
         <div class="panel-heading">
           <div><h2 id="stock-alert-title">Alertas de estoque</h2><p>Até ${threshold} un. por numeração</p></div>
@@ -112,16 +117,14 @@ function overview(state) {
           : '<p class="empty">Nenhum alerta de estoque.</p>'}
       </section>
     </div>
-    <section class="panel dashboard-shortcuts" aria-labelledby="quick-title">
-      <div class="panel-heading"><h2 id="quick-title">Ações rápidas</h2></div>
-      <ul class="dashboard-shortcut-grid">${shortcuts.map(([key, label, href]) => `<li><a href="${href}"><span class="tile-icon">${icon(key)}</span><span>${label}</span></a></li>`).join('')}</ul>
-    </section>`;
+`;
 }
 
 function productsPage() {
   const state = readStore();
   const allBrands = [...new Set([...brands, ...state.products.map(product => product.brand)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  content.innerHTML = `${heading('Produtos', 'Cadastre, edite e controle quais produtos aparecem na vitrine.', newProduct)}
+  content.innerHTML = `${heading('Produtos', 'Cadastre, edite e controle quais produtos aparecem na vitrine.')}
+    ${newProductLink()}
     <section class="panel" aria-label="Catálogo administrativo"><form class="filters" id="filters">
       <label class="field">Pesquisar<input name="query" type="search" placeholder="Nome do produto"></label>
       <button type="button" class="button filter-toggle" aria-controls="advanced-filters" aria-expanded="false">Filtros</button>
@@ -188,24 +191,27 @@ const checked = (name, label, value) =>
 const panel = (title, body, detail = '') =>
   `<section class="panel"><div class="panel-heading"><div><h2>${title}</h2>${detail ? `<p>${detail}</p>` : ''}</div></div><div class="panel-body">${body}</div></section>`;
 
-function productForm(id) {
+function productForm(id, section = 'basic', origin = 'products') {
   const state = readStore();
   const existing = state.products.find(item => item.id === id);
+  const backLabel = `Voltar para ${pageTitles[origin]}`;
+  const backButton = `<a class="button primary floating-action product-back" href="#${origin}" aria-label="${backLabel}" title="${backLabel}">${icon('back')}</a>`;
   if (id && !existing) {
-    content.innerHTML = heading('Produto indisponível', 'Este produto não está mais cadastrado.', '<a class="button" href="#products">Voltar aos produtos</a>');
+    content.innerHTML = heading('Produto indisponível', 'Este produto não está mais cadastrado.') + backButton;
     return;
   }
   const product = existing || { name: '', brand: '', category: 'Tênis', audience: 'Unissex', sku: '', description: '', price: '', promo: null, variants: [], images: [], active: true };
   const productTypes = categories.includes(product.category) ? categories : [...categories, product.category];
   const images = [...product.images];
   const editGroups = { basic: 'Dados', images: 'Imagens', stock: 'Estoque', display: 'Vitrine' };
-  const editSection = (key, body) => existing
-    ? `<div id="product-${key}" ${key === 'basic' ? '' : 'hidden'}>${body}</div>` : body;
-  content.innerHTML = `${heading(existing ? 'Editar produto' : 'Novo produto', existing ? e(existing.name) : 'Preencha os dados para adicionar um item ao catálogo.', '<a class="button" href="#products">Voltar aos produtos</a>')}
-    <form class="form-layout${existing ? ' product-edit' : ''}" id="product-form" novalidate>
-    ${existing ? `<div class="editor-groups" role="group" aria-label="Seções da edição">
+  const editSection = (key, body) =>
+    `<div id="product-${key}" ${key === 'basic' ? '' : 'hidden'}>${body}</div>`;
+  content.innerHTML = `${heading(existing ? 'Editar produto' : 'Novo produto', existing ? e(existing.name) : 'Preencha os dados para adicionar um item ao catálogo.')}
+    ${backButton}
+    <form class="form-layout product-edit" id="product-form" novalidate>
+    <div class="editor-groups" role="group" aria-label="Seções do produto">
       ${Object.entries(editGroups).map(([key, label]) => `<button class="button" type="button" data-edit-group="${key}" aria-controls="product-${key}" aria-pressed="${key === 'basic'}">${label}</button>`).join('')}
-    </div>` : ''}
+    </div>
     ${editSection('basic', panel('Informações básicas', `<div class="field-grid">
       ${field('Nome do produto', 'name', product.name, 'required maxlength="120"')}
       ${field('Marca', 'brand', product.brand, 'required list="brand-options" maxlength="60"')}
@@ -228,10 +234,12 @@ function productForm(id) {
     ${editSection('stock', panel('Estoque e numerações', '<div class="stack"><div id="variants" class="stack"></div><div class="actions"><button class="button" type="button" id="add-variant">Adicionar numeração</button><strong id="variant-total" aria-live="polite"></strong></div></div>'))}
     ${editSection('display', panel('Organização na vitrine', `<div class="field-grid">${checked('active', 'Produto ativo', product.active)}${checked('featured', 'Destaque', product.featured)}${checked('bestseller', 'Mais vendido', product.bestseller)}${checked('launch', 'Lançamento', product.launch)}</div>`, 'Desmarque Produto ativo para ocultar o item na vitrine.'))}
     <div class="product-save"><p class="form-error" role="alert" id="form-error" hidden></p>
-    <div class="actions"><button class="button primary" type="submit">Salvar produto</button><a class="button" href="#products">Cancelar</a></div></div></form>`;
+    <div class="actions">${existing ? '' : '<button class="button" type="button" id="product-next">Continuar</button>'}<button class="button primary" type="submit">${existing ? 'Salvar produto' : 'Cadastrar produto'}</button><a class="button" href="#products">Cancelar</a></div></div></form>`;
   const form = content.querySelector('form');
   const groupButtons = [...form.querySelectorAll('[data-edit-group]')];
+  const nextSection = form.querySelector('#product-next');
   function selectEditGroup(key) {
+    if (nextSection) nextSection.hidden = key === 'display';
     groupButtons.forEach(button => {
       const active = button.dataset.editGroup === key;
       button.setAttribute('aria-pressed', String(active));
@@ -239,6 +247,14 @@ function productForm(id) {
     });
   }
   groupButtons.forEach(button => button.addEventListener('click', () => selectEditGroup(button.dataset.editGroup)));
+  if (existing && Object.hasOwn(editGroups, section)) selectEditGroup(section);
+  nextSection?.addEventListener('click', () => {
+    const current = groupButtons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+    const next = groupButtons[current + 1];
+    if (!next) return;
+    selectEditGroup(next.dataset.editGroup);
+    form.querySelector(`#product-${next.dataset.editGroup} input, #product-${next.dataset.editGroup} button`)?.focus();
+  });
   const variants = form.querySelector('#variants');
   const fileInput = form.elements.files;
   const imageError = form.querySelector('#image-error');
@@ -285,7 +301,7 @@ function productForm(id) {
     const save = form.querySelector('[type="submit"]');
     save.disabled = true;
     try {
-      const imported = await Promise.all(files.map(localThumbnail));
+      const imported = await Promise.all(files.map(file => localThumbnail(file)));
       if (images.length + imported.length > 6) throw new Error('O limite é de seis imagens por produto.');
       images.push(...imported);
       renderImages();
@@ -371,19 +387,64 @@ function stockBadge(quantity, threshold) {
 
 function stockPage(state) {
   const { products, threshold } = state;
+  const situations = {
+    available: ['Disponível', 'active'],
+    low: ['Reposição necessária', 'warning'],
+    out: ['Esgotado', 'out'],
+    missing: ['Sem numerações', '']
+  };
+  function situation(product) {
+    if (!product.variants.length) return 'missing';
+    if (!total(product)) return 'out';
+    return isLow(product, threshold) ? 'low' : 'available';
+  }
   function summary(product) {
-    const quantity = total(product);
-    const badge = quantity && isLow(product, threshold)
-      ? '<span class="badge warning">Estoque baixo</span>' : stockBadge(quantity, 0);
-    return `<strong>${quantity} un.</strong> ${badge}`;
+    const [label, style] = situations[situation(product)];
+    return `<strong>${total(product)} un.</strong><span class="badge ${style}">${label}</span>`;
   }
   content.innerHTML = `${heading('Estoque', 'Edite as quantidades por numeração. As alterações são salvas ao sair do campo.', '<a class="button" href="#settings">Configurar limite</a>')}
-    <div class="stack" id="stock-list">${products.length ? products.map(product => `<section class="panel" data-product="${e(product.id)}">
-      <div class="panel-heading"><div><h2>${e(product.name)}</h2><p>${e(product.sku)} · ${e(product.brand)} · ${product.active ? 'Ativo' : 'Oculto'}</p></div><div class="actions" data-stock-summary>${summary(product)}</div></div>
-      <div class="panel-body stock-variants">${product.variants.length ? product.variants.map(({ size, quantity }) =>
-        `<label class="field stock-variant">${e(size)}<input type="number" min="0" step="1" required value="${quantity}" data-size="${e(size)}" aria-label="Quantidade de ${e(product.name)}, tamanho ${e(size)}"><span data-variant-status>${stockBadge(quantity, threshold)}</span></label>`).join('') :
-        `<p class="muted">Sem numerações cadastradas. <a href="#products/${encodeURIComponent(product.id)}"><u>Editar produto</u></a></p>`}</div></section>`).join('') : '<p class="empty">Nenhum produto cadastrado.</p>'}</div>`;
+    <div class="stats" id="stock-metrics"></div>
+    <div class="panel stock-toolbar">
+      <label class="field">Buscar produto<input type="search" id="stock-search" placeholder="Nome, marca ou SKU"></label>
+      <label class="field">Situação do produto<select id="stock-filter"><option value="">Todas as situações</option>${Object.entries(situations).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
+    </div>
+    <p class="stock-count muted" id="stock-count" role="status"></p>
+    <div class="stock-grid" id="stock-list">${products.map(product => `<section class="panel" data-product="${e(product.id)}">
+      <div class="panel-heading"><div class="stock-product"><h2>${e(product.name)}</h2><p>${e(product.sku)} · ${e(product.brand)} · ${product.active ? 'Ativo' : 'Oculto'}</p></div><div class="actions" data-stock-summary>${summary(product)}</div></div>
+      <div class="panel-body stock-layout">${thumb(product)}<div class="stock-variants">${product.variants.map(({ size, quantity }) =>
+        `<label class="field stock-variant">Tam. ${e(size)}<input type="number" min="0" step="1" required value="${quantity}" data-size="${e(size)}" aria-label="Quantidade de ${e(product.name)}, tamanho ${e(size)}"><span data-variant-status>${stockBadge(quantity, threshold)}</span></label>`).join('') || '<p class="muted">Nenhuma numeração cadastrada.</p>'}</div></div>
+      <div class="stock-footer"><a class="button compact" href="#products/${encodeURIComponent(product.id)}">Editar produto</a></div></section>`).join('')}</div>
+    <div class="panel empty" id="stock-empty" hidden>${products.length ? 'Nenhum produto corresponde aos filtros.' : 'Nenhum produto cadastrado.'}</div>
+    ${products.length ? '' : newProductLink()}`;
   const list = content.querySelector('#stock-list');
+  const search = content.querySelector('#stock-search');
+  const filter = content.querySelector('#stock-filter');
+  function refresh() {
+    const term = normalize(search.value);
+    let visible = 0;
+    let units = 0;
+    let low = 0;
+    let out = 0;
+    products.forEach((product, index) => {
+      const status = situation(product);
+      units += total(product);
+      if (status === 'low') low++;
+      if (status === 'out') out++;
+      const matches = normalize([product.name, product.brand, product.sku].join(' ')).includes(term);
+      const card = list.children[index];
+      card.hidden = !matches || (filter.value !== '' && filter.value !== status);
+      if (!card.hidden) visible++;
+    });
+    content.querySelector('#stock-metrics').innerHTML = [
+      ['products', 'Produtos cadastrados', products.length], ['stock', 'Unidades em estoque', units],
+      ['alert', 'Produtos para repor', low], ['hidden', 'Produtos esgotados', out]
+    ].map(([symbol, label, count]) => `<div class="metric"><span class="metric-title">${icon(symbol)}${label}</span><strong>${count.toLocaleString('pt-BR')}</strong></div>`).join('');
+    content.querySelector('#stock-count').textContent = visible === 1 ? '1 produto encontrado' : `${visible} produtos encontrados`;
+    content.querySelector('#stock-empty').hidden = visible > 0;
+  }
+  search.addEventListener('input', refresh);
+  filter.addEventListener('change', refresh);
+  refresh();
   list.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target.matches('[data-size]')) {
       event.preventDefault();
@@ -411,7 +472,10 @@ function stockPage(state) {
     if (!result) { input.value = input.defaultValue; return; }
     input.defaultValue = String(quantity);
     input.parentElement.querySelector('[data-variant-status]').innerHTML = stockBadge(quantity, threshold);
-    card.querySelector('[data-stock-summary]').innerHTML = summary(result.products.find(item => item.id === card.dataset.product));
+    const index = products.findIndex(item => item.id === card.dataset.product);
+    products[index] = result.products.find(item => item.id === card.dataset.product);
+    card.querySelector('[data-stock-summary]').innerHTML = summary(products[index]);
+    refresh();
   });
 }
 
@@ -459,6 +523,7 @@ function renderAvatar(element, name, photo) {
 }
 
 function updateHeader(state) {
+  document.querySelector('.store-label').textContent = state.appearance.name;
   renderAvatar(profileLink, state.profile.name, state.profile.photo);
   const dismissed = new Set(state.dismissedAlerts);
   const alerts = stockAlerts(state).filter(alert => !dismissed.has(alert.key));
@@ -584,7 +649,7 @@ function profilePage({ profile }) {
       signOut();
       revision++;
       hasDraft = () => false;
-      location.replace(new URL('./login.html', import.meta.url));
+      location.replace(new URL('../conta.html#administracao', import.meta.url));
     } catch {
       notify('Não foi possível sair. Verifique o armazenamento do navegador.');
     }
@@ -616,8 +681,19 @@ window.addEventListener('storage', event => {
 });
 
 const mobileLabels = { overview: 'Início', products: 'Produtos', stock: 'Estoque', finance: 'Financeiro', appearance: 'Aparência', settings: 'Ajustes' };
-nav.innerHTML = Object.entries(pages).map(([key, label]) =>
-  `<a class="nav-link" href="#${key}">${icon(key)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[key]}</span></a>`).join('');
+const navLink = ([key, label]) => `<a class="nav-link" href="#${key}">${icon(key)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[key]}</span></a>`;
+const destinations = Object.entries(pages);
+nav.innerHTML = `<div class="nav-inner">${destinations.slice(0, 3).map(navLink).join('')}
+  <div class="nav-secondary">${destinations.slice(3).map(navLink).join('')}</div>
+  <details class="more-nav"><summary class="nav-link"><span aria-hidden="true">•••</span>Mais</summary>
+    <div class="more-sheet">${destinations.slice(3).map(navLink).join('')}</div></details></div>`;
+const moreNav = nav.querySelector('.more-nav');
+document.addEventListener('click', event => {
+  if (!moreNav.contains(event.target) || event.target.closest('a')) moreNav.open = false;
+});
+moreNav.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { moreNav.open = false; moreNav.querySelector('summary').focus(); }
+});
 
 document.querySelector('.skip').addEventListener('click', event => {
   event.preventDefault();
@@ -629,31 +705,66 @@ window.addEventListener('beforeunload', event => {
   event.returnValue = '';
 });
 
+function observeAdminContent() {
+  if (!('IntersectionObserver' in window)) return;
+  const observer = createRevealObserver('0px 0px -5% 0px', 0);
+  const selector = '.overview-metric, .metric, .recent-grid > li, .list > li, #results tbody > tr, .panel';
+  function visit(node, register) {
+    if (!(node instanceof Element)) return;
+    function update(item) {
+      if (!register) { observer.unobserve(item); return; }
+      if (item.classList.contains('reveal-visible')) return;
+      item.classList.add('reveal-pending');
+      observer.observe(item);
+    }
+    if (node.matches(selector)) update(node);
+    node.querySelectorAll(selector).forEach(update);
+  }
+  visit(content, true);
+  const changes = new MutationObserver(records => {
+    for (const record of records) {
+      record.removedNodes.forEach(node => visit(node, false));
+      record.addedNodes.forEach(node => visit(node, true));
+    }
+  });
+  changes.observe(content, { childList: true, subtree: true });
+  const dispose = disposePage;
+  disposePage = () => { changes.disconnect(); observer.disconnect(); dispose?.(); };
+}
+
 function render(target) {
   disposePage?.();
   disposePage = undefined;
+  const previousRoute = route;
   route = target;
   hasDraft = () => false;
-  const [page, item] = target.split('/');
+  const [page, item, section] = target.split('/');
   const state = readStore();
   updateHeader(state);
   notifications.open = false;
   if (page === 'profile') profileLink.setAttribute('aria-current', 'page');
   else profileLink.removeAttribute('aria-current');
-  document.querySelector('#page-label').textContent = pageTitles[page];
+  moreNav.open = false;
   document.title = `${pageTitles[page]} | VitraFlow`;
   nav.querySelectorAll('a').forEach(link => {
     if (link.hash === `#${page}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  if (page === 'products' && item) productForm(item === 'new' ? '' : decodeURIComponent(item));
-  else if (page === 'products') productsPage();
+  if (page === 'products' && item) {
+    let origin = history.state?.productOrigin;
+    if (!Object.hasOwn(pageTitles, origin)) {
+      origin = Object.hasOwn(pageTitles, previousRoute) ? previousRoute : 'products';
+      history.replaceState({ ...history.state, productOrigin: origin }, '');
+    }
+    productForm(item === 'new' ? '' : decodeURIComponent(item), section, origin);
+  } else if (page === 'products') productsPage();
   else if (page === 'stock') stockPage(state);
   else if (page === 'finance') disposePage = renderFinance({ content, heading, panel, field, persist, confirmAction });
   else if (page === 'settings') settingsPage(state);
   else if (page === 'profile') hasDraft = profilePage(state);
   else if (page === 'appearance') hasDraft = renderAppearance({ content, heading, panel, field, checked, confirmAction, persist, notify });
   else overview(state);
+  observeAdminContent();
 }
 
 function currentRoute() {
@@ -677,8 +788,8 @@ window.addEventListener('hashchange', async () => {
   content.focus({ preventScroll: true });
 });
 function redirectIfSignedOut() {
-  if (!isSignedOut()) return false;
-  location.replace(new URL('./login.html', import.meta.url));
+  if (isAdmin()) return false;
+  location.replace(new URL('../conta.html#administracao', import.meta.url));
   return true;
 }
 window.addEventListener('pageshow', redirectIfSignedOut);

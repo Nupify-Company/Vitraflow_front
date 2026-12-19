@@ -1,12 +1,15 @@
 import { escape as e, money, price, readStore, storageKey } from '../js/store.js';
 import { buildReport, exportRows, rankProducts, shortDate, units } from './finance-report.js';
 
+import { customers, usedCoupon, welcomeCoupon } from '../js/customer-account.js';
+
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 export function renderFinance({ content, heading, panel, field, persist, confirmAction }) {
   const { products } = readStore();
+  const accounts = customers();
   content.innerHTML = `<div class="finance-report">
     ${heading('Relatórios de vendas', 'Acompanhe os resultados da sua loja por período.', `<div class="actions report-actions">
       <label class="field"><span class="sr-only">Período</span><select id="report-period">
@@ -29,6 +32,10 @@ export function renderFinance({ content, heading, panel, field, persist, confirm
           <label class="field">Produto<select name="product" required><option value="">Selecione um produto</option>
             ${products.map(item => `<option value="${e(item.id)}">${e(item.name)} · ${e(item.sku)}</option>`).join('')}
           </select></label>
+          <label class="field">Cliente<select name="customer"><option value="">Venda sem perfil vinculado</option>
+            ${accounts.map(account => `<option value="${e(account.id)}">${e(account.name)} · ${e(account.email)}</option>`).join('')}
+          </select></label>
+          ${field('Cupom (opcional)', 'coupon', '', 'maxlength="30"')}
           ${field('Quantidade', 'quantity', 1, 'required type="number" min="1" step="1"')}
           ${field('Preço unitário (R$)', 'unitPrice', '', 'required type="number" min="0" step="0.01"')}
         </div>
@@ -132,9 +139,15 @@ export function renderFinance({ content, heading, panel, field, persist, confirm
       const next = persist(state => {
         const product = state.products.find(item => item.id === form.elements.product.value);
         if (!product) throw new Error('Este produto não está mais cadastrado.');
+        const customerId = form.elements.customer.value;
+        const coupon = form.elements.coupon.value.trim().toUpperCase();
+        if (coupon && (!customerId || coupon !== welcomeCoupon || usedCoupon(state.sales, customerId))) {
+          throw new Error('Confira o cliente e o cupom. Cada perfil pode usar o cupom de boas-vindas uma vez.');
+        }
         state.sales.push({
           id: globalThis.crypto?.randomUUID?.() ?? `venda-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          productId: product.id, productName: product.name, quantity, unitCents, createdAt: new Date().toISOString()
+          productId: product.id, productName: product.name, quantity, customerId, coupon,
+          unitCents: coupon ? Math.round(unitCents * .9) : unitCents, createdAt: new Date().toISOString()
         });
         return state;
       }, 'Venda registrada.');
