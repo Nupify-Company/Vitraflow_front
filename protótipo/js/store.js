@@ -50,7 +50,7 @@ export function productError(product, others = []) {
 }
 
 export function defaults() {
-  return { products: structuredClone(seedProducts), threshold: 3, sales: [], dismissedAlerts: [], profile: { name: 'Administrador VitraFlow', email: '', phone: '', photo: '' }, appearance: structuredClone(originalAppearance), appearanceSaved: false, productsChanged: false };
+  return { products: structuredClone(seedProducts), threshold: 3, sales: [], dismissedAlerts: [], profile: { name: 'Administrador Baglu', email: '', phone: '', photo: '' }, appearance: structuredClone(originalAppearance), appearanceSaved: false, productsChanged: false };
 }
 
 export function readStore() {
@@ -88,7 +88,7 @@ export function readStore() {
         return true;
       });
     }
-    if (typeof stored.profile?.name === 'string' && stored.profile.name.trim()) {
+    if (typeof stored.profile?.name === 'string' && stored.profile.name.trim() && stored.profile.name.trim() !== 'Administrador VitraFlow') {
       initial.profile.name = stored.profile.name.trim().slice(0, 80);
     }
     if (typeof stored.profile?.email === 'string') initial.profile.email = stored.profile.email.trim().slice(0, 160);

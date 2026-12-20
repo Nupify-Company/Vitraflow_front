@@ -1,8 +1,8 @@
-# VitraFlow — Protótipo para a RN Imports
+# Baglu — Protótipo para a RN Imports
 
 [Acessar a demonstração na Vercel](https://vitraflowfront-rn-imports.vercel.app/)
 
-O VitraFlow é um **protótipo de apresentação para a RN Imports**. Ele permite que o cliente navegue pela vitrine e pelo painel administrativo, avalie os principais fluxos e dê feedback. Essa validação serve para alinhar o escopo antes de iniciar o desenvolvimento da versão definitiva.
+A plataforma Baglu é um **protótipo de apresentação para a RN Imports**. Ele permite que o cliente navegue pela vitrine e pelo painel administrativo, avalie os principais fluxos e dê feedback. Essa validação serve para alinhar o escopo antes de iniciar o desenvolvimento da versão definitiva.
 
 ## O que a demonstração inclui
 

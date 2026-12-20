@@ -745,7 +745,7 @@ function render(target) {
   if (page === 'profile') profileLink.setAttribute('aria-current', 'page');
   else profileLink.removeAttribute('aria-current');
   moreNav.open = false;
-  document.title = `${pageTitles[page]} | VitraFlow`;
+  document.title = `${pageTitles[page]} | Baglu`;
   nav.querySelectorAll('a').forEach(link => {
     if (link.hash === `#${page}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

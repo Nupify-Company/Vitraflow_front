@@ -134,7 +134,7 @@
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
 
-/* VitraFlow shared visual language. Wordmark is provisional until original artwork is supplied. */
+/* Estilos compartilhados da vitrine. */
 .logo { gap: 0; font-style: normal; letter-spacing: -1.5px; font-weight: 700; font-size: 29px; }
 .logo > .wordmark { width: auto; font: inherit; letter-spacing: inherit; white-space: nowrap; }
 .wordmark > span, .brand-initials > span { color: var(--color-primary); }

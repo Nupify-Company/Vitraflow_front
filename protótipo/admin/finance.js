@@ -190,7 +190,7 @@ export function renderFinance({ content, heading, panel, field, persist, confirm
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'vitraflow-vendas.csv';
+    link.download = 'baglu-vendas.csv';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
